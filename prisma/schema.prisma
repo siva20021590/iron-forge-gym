@@ -1,0 +1,144 @@
+// Prisma schema for Iron Forge Gym
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  role         String   @default("admin")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model MembershipPlan {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  name          String
+  tagline       String
+  monthlyPaise  Int
+  quarterlyPaise Int
+  yearlyPaise   Int
+  perks         String   // pipe-separated for SQLite simplicity
+  highlight     Boolean  @default(false)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  memberships   Membership[]
+}
+
+model Membership {
+  id              String   @id @default(cuid())
+  planId          String
+  name            String
+  email           String
+  phone           String
+  billingCycle    String   // monthly | quarterly | yearly
+  startDate       DateTime
+  goals           String?
+  addons          String?
+  totalPaise      Int
+  status          String   @default("pending") // pending | active | paused | cancelled
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  plan            MembershipPlan @relation(fields: [planId], references: [id])
+}
+
+model Trainer {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  title       String
+  bio         String
+  specialties String   // pipe-separated
+  certs       String   // pipe-separated
+  imageUrl    String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  classes     GymClass[]
+}
+
+model GymClass {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  summary     String
+  description String
+  intensity   String   // low | medium | high | elite
+  durationMin Int
+  capacity    Int
+  imageUrl    String?
+  trainerId   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  trainer     Trainer?  @relation(fields: [trainerId], references: [id])
+  sessions    ClassSession[]
+}
+
+model ClassSession {
+  id        String   @id @default(cuid())
+  classId   String
+  // ISO weekday (1=Mon..7=Sun) for recurring schedule view
+  weekday   Int
+  startTime String   // "06:30"
+  endTime   String   // "07:30"
+  studio    String
+  createdAt DateTime @default(now())
+
+  class     GymClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  bookings  ClassBooking[]
+}
+
+model ClassBooking {
+  id         String   @id @default(cuid())
+  sessionId  String
+  name       String
+  email      String
+  phone      String
+  date       DateTime
+  status     String   @default("pending") // pending | confirmed | attended | cancelled
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  session    ClassSession @relation(fields: [sessionId], references: [id])
+}
+
+model TrialRequest {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String
+  goal      String
+  preferredDate DateTime
+  preferredTime String
+  referral  String?
+  status    String   @default("new") // new | contacted | scheduled | completed | closed
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  phone     String?
+  topic     String
+  message   String
+  status    String   @default("new") // new | replied | closed
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
